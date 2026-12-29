@@ -21,29 +21,33 @@ const QuestionEncoder=(()=>{
       el.src=root+file+'.js';document.head.appendChild(el);
     });
   }
-  function workerMain(){
+  // On file: URLs WebKit blocks import() and blob fetches inside workers.
+  // Both packaged modules are self-contained and end in one named export list.
+  // Wrap them in separate scopes so the worker needs no additional requests.
+  function inlineModule(source){
+    const exports=source.match(/\bexport\s*\{([^}]+)\};/);
+    if(!exports)throw Error('Unexpected bundled module format');
+    const members=exports[1].replace(/([\w$]+)\s+as\s+([\w$]+)/g,'$2:$1');
+    // ORT resolves a relative WASM name even with wasmBinary supplied. Give
+    // the classic worker a hierarchical base instead of its opaque blob URL.
+    const body=source.slice(0,exports.index).replaceAll('import.meta.url','"blob:/runtime.js"');
+    return '(()=>{\n'+body+'\nreturn {'+members+'};\n})()';
+  }
+  function workerMain(ort,{Tokenizer}){
     async function unzip(buffer){
-      const stream=new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'));
+      const stream=new Response(buffer).body.pipeThrough(new DecompressionStream('gzip'));
       return new Uint8Array(await new Response(stream).arrayBuffer());
     }
-    async function moduleFromText(source){
-      const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
-      try{return await import(url)}finally{URL.revokeObjectURL(url)}
-    }
-    let tokenizer,session,ort;
+    let tokenizer,session;
     self.onmessage=async({data})=>{
       try{
         if(data.model){
-          ort=await moduleFromText(data.js);
-          const {Tokenizer}=await moduleFromText(data.library);
           ort.env.logLevel='error';
           ort.env.wasm.numThreads=1;
           ort.env.wasm.proxy=false;
-          const binaryURL=URL.createObjectURL(new Blob([await unzip(data.wasm)],{type:'application/wasm'}));
-          ort.env.wasm.wasmPaths={wasm:binaryURL};
+          ort.env.wasm.wasmBinary=await unzip(data.wasm);
           tokenizer=new Tokenizer(data.spec,data.config);
           session=await ort.InferenceSession.create(await unzip(data.model),{executionProviders:['wasm'],graphOptimizationLevel:'all'});
-          URL.revokeObjectURL(binaryURL);
           self.postMessage({ready:true});
           return;
         }
@@ -60,15 +64,10 @@ const QuestionEncoder=(()=>{
       }catch(e){self.postMessage({error:String(e)})}
     };
   }
-  let runner=null,ready=null,idle,timer,pending=null,urls=[];
-  const moduleURL=source=>{
-    const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
-    urls.push(url);return url;
-  };
-  function releaseURLs(){for(const url of urls)URL.revokeObjectURL(url);urls=[]}
+  let runner=null,ready=null,idle,timer,pending=null;
   function close(){
     clearTimeout(idle);clearTimeout(timer);
-    runner?.terminate();runner=ready=null;releaseURLs();
+    runner?.terminate();runner=ready=null;
   }
   function error(e){
     const req=pending;pending=null;close();
@@ -82,19 +81,21 @@ const QuestionEncoder=(()=>{
     });
   }
   async function init(){
+    let url;
     try{
       const {js,library,spec,config,wasm}=await load('runtime','QuestionRuntime');
-      const source='('+workerMain.toString()+')();';
+      const source=`'use strict';\n(${workerMain})(${inlineModule(js)},${inlineModule(library)});`;
       const model=bytes(await load('weights','QuestionModel')),binary=bytes(wasm);
-      runner=new Worker(moduleURL(source),{name:'BGE'});
+      url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
+      runner=new Worker(url,{name:'BGE'});
       runner.onmessage=({data})=>{
         if(data.error){error(data.error);return}
         clearTimeout(timer);const req=pending;pending=null;req?.resolve(data);
       };
       runner.onerror=e=>error(e.message||'Web Worker unavailable');
-      await transact({js,library,model,spec,config,wasm:binary},[model.buffer,binary.buffer]);
-      releaseURLs();
+      await transact({model,spec,config,wasm:binary},[model.buffer,binary.buffer]);
     }catch(e){close();throw e}
+    finally{if(url)URL.revokeObjectURL(url)}
   }
   let queue=Promise.resolve();
   function encode(text){

@@ -1,0 +1,52 @@
+// From the project root, run: osascript -l JavaScript tests/macos.js
+// This test uses the system WebKit with the same file: origin as the reader.
+ObjC.import('WebKit');
+
+async function checkReader() {
+  const el = selector => document.querySelector(selector);
+  const expect = (ok, message) => { if (!ok) throw Error(message) };
+  const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const key = (key, modifiers = {}) => document.activeElement.dispatchEvent(
+    new KeyboardEvent('keydown', {key, bubbles: true, cancelable: true, ...modifiers})
+  );
+  const query = el('#query');
+  expect(el('#sidebar kbd').textContent.includes('⌘'), 'Mac shortcut hints missing');
+  query.focus();
+  query.value = '课件7第18页';
+  key('Enter');
+  await delay(200);
+  expect(el('#num').value === '18' && el('#original').hash === '#page=18', 'Split View jumped past page 18');
+  await el('#paperStack [data-ref="L7.18"] img').decode();
+  key('PageDown');
+  await delay(200);
+  expect(el('#num').value === '19', 'PageDown skipped a page');
+
+  query.value = '为什么要进行二阶锥松弛？';
+  key('Enter', {metaKey: true});
+  while (el('#ask').getAttribute('aria-busy') === 'true') await delay(100);
+  expect(el('.suggest')?.textContent.includes('潮流松弛'), 'Offline model failed: ' + el('#suggestions').textContent);
+  const hits = el('#hits').textContent;
+  key('g', {metaKey: true});
+  expect(el('#hits').textContent !== hits, 'Command-G did not move to the next match');
+  return el('#stat').textContent + ' · 分屏翻页 · 离线搜题 · ⌘ G';
+}
+
+function run() {
+  const root = $.NSURL.fileURLWithPath($.NSFileManager.defaultManager.currentDirectoryPath);
+  const config = $.WKWebViewConfiguration.alloc.init;
+  config.websiteDataStore = $.WKWebsiteDataStore.nonPersistentDataStore;
+  const source = 'addEventListener("load", () => (' + checkReader.toString() + ')().then(' +
+    'message => document.title = "PASS " + message, error => document.title = "FAIL " + error));';
+  const script = $.WKUserScript.alloc.initWithSourceInjectionTimeForMainFrameOnly(source, 0, true);
+  config.userContentController.addUserScript(script);
+  const browser = $.WKWebView.alloc.initWithFrameConfiguration($.NSMakeRect(0, 0, 640, 800), config);
+  browser.loadFileURLAllowingReadAccessToURL(root.URLByAppendingPathComponent('index.html'), root);
+  const deadline = Date.now() + 35000;
+  while (Date.now() < deadline) {
+    $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(0.1));
+    const result = ObjC.unwrap(browser.title) || '';
+    if (result.startsWith('PASS ')) return result;
+    if (result.startsWith('FAIL ')) throw new Error(result);
+  }
+  throw new Error('WebKit timed out');
+}

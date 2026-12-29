@@ -18,7 +18,7 @@
 <main>
   <aside id="sidebar">
     <div class="seek">
-      <div class="field"><i data-ico="search"></i><input id="query" type="text" spellcheck="false" autocomplete="off" placeholder="搜索关键词或粘贴题目" aria-label="搜索全部资料"><button id="clear" class="icon" title="清空搜索" aria-label="清空搜索"><i data-ico="x"></i></button><kbd>Ctrl K</kbd><button id="ask" aria-controls="suggestions results">搜题</button></div>
+      <div class="field"><i data-ico="search"></i><input id="query" type="text" spellcheck="false" autocomplete="off" placeholder="搜索关键词或粘贴题目" aria-label="搜索全部资料"><button id="clear" class="icon" title="清空搜索" aria-label="清空搜索"><i data-ico="x"></i></button><kbd data-key="search"></kbd><button id="ask" aria-controls="suggestions results">搜题</button></div>
       <div class="filters"><button class="on" data-kind="*">全部</button><button data-kind="A">作业</button><button data-kind="L">课件</button><button data-kind="S">总结</button><button id="exact" title="仅按原文检索，不扩展关联词" aria-pressed="false"><i data-ico="check"></i>仅原文</button></div>
       <div id="suggestions" aria-live="polite" hidden></div>
     </div>
@@ -30,7 +30,7 @@
     <div class="bar">
       <button class="icon" id="hideSide" title="显示或隐藏检索栏" aria-label="显示或隐藏检索栏"><i data-ico="panel"></i></button>
       <span id="filename"></span>
-      <div class="tool"><button class="icon" id="prev" title="上一页  Page Up"><i data-ico="up"></i></button><input id="num" inputmode="numeric" aria-label="页码"><span id="pageTotal"></span><button class="icon" id="next" title="下一页  Page Down"><i data-ico="down"></i></button></div>
+      <div class="tool"><button class="icon" id="prev" title="上一页"><i data-ico="up"></i></button><input id="num" inputmode="numeric" aria-label="页码"><span id="pageTotal"></span><button class="icon" id="next" title="下一页"><i data-ico="down"></i></button></div>
       <div class="tool"><button class="icon" id="less" title="缩小"><i data-ico="minus"></i></button><button id="scale" title="还原缩放"></button><button class="icon" id="more" title="放大"><i data-ico="plus"></i></button><button class="icon" id="fit" title="切换适合宽度或整页"><i data-ico="fit"></i></button></div>
       <a class="icon" id="original" title="在新标签页打开此页原 PDF" target="_blank" rel="noopener"><i data-ico="external"></i></a>
     </div>
@@ -67,14 +67,14 @@
 </main>
 <dialog id="helpBox">
   <div class="menuHead">使用帮助 <button id="closeHelp" class="icon" title="关闭"><i data-ico="x"></i></button></div>
-  <p>全部内容保存在当前文件夹。请整包复制，双击「启动速查.bat」或 index.html。搜索过程中无需网络、模型服务或安装软件。</p>
+  <p>请保留完整文件夹。<span id="launchHint"></span>也可以直接用浏览器打开 index.html。查词和搜题都在本机运行，无需联网。</p>
   <dl>
     <dt>检索</dt><dd>可输「潮流松弛」「ADMM」「第七次作业第四题」「课件7第18页」。清空可浏览全部文件。选「仅原文」关闭知识点和近似匹配。</dd>
-    <dt>搜题</dt><dd>粘贴整道题，点「搜题」或按 Ctrl + Enter，首次使用时加载本地 BGE 中文小模型。点知识点切换结果，点「查看要点」读摘要。黄底标出关联词或相近段落，请以原页为准。长题超过 512 个词元时保留首尾。点「查词」返回普通搜索。</dd>
+    <dt>搜题</dt><dd>粘贴整道题，点「搜题」或按 <kbd data-key="ask"></kbd>，首次使用时加载本地 BGE 中文小模型。点知识点切换结果，点「查看要点」读摘要。黄底标出关联词或相近段落，请以原页为准。长题超过 512 个词元时保留首尾。点「查词」返回普通搜索。</dd>
     <dt>阅读</dt><dd>黄底标出原文或关联词，底栏右侧可切换。页码按 PDF 文件顺序计。预览为高清原页，部分图中文字由 OCR 辅助，识别可能有误。放大看细节可点右上角打开原 PDF。</dd>
     <dt>复习</dt><dd>提纲目录可检索正文。点页底数字查看原课件，点阅读区底部的提纲页码返回。作业解答来自原文件。课件 10–12 对应作业 11–13。课件 5、13 单独整理。索引只涵盖打包时的资料。</dd>
   </dl>
-  <div class="shortcuts"><kbd>Ctrl K</kbd> 或 <kbd>/</kbd> 搜索 <kbd>Enter</kbd> 下一结果 <kbd>Shift Enter</kbd> 上一结果 <kbd>PgUp</kbd><kbd>PgDn</kbd> 翻页 <kbd>F3</kbd> 下一处 <kbd>Esc</kbd> 清空</div>
+  <div class="shortcuts"><kbd data-key="search"></kbd> 或 <kbd>/</kbd> 搜索 <kbd data-key="enter"></kbd> 下一结果 <kbd data-key="back"></kbd> 上一结果 <kbd data-key="prev"></kbd> <kbd data-key="next"></kbd> 翻页 <kbd data-key="hit"></kbd> 下一处 <kbd data-key="lastHit"></kbd> 上一处 <kbd>Esc</kbd> 清空</div>
 </dialog>
 <noscript>请用支持 JavaScript 的桌面浏览器打开这个文件。</noscript>
 </body></html>
