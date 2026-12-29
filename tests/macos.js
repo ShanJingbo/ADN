@@ -11,16 +11,51 @@ async function checkReader() {
   );
   const query = el('#query');
   expect(el('#sidebar kbd').textContent.includes('⌘'), 'Mac shortcut hints missing');
+  const translated = el('#translatedText');
+  const entries = Object.entries(window.SLIDE_ZH);
+  for (const [ref, lines] of entries) {
+    expect(ref.startsWith('L') && window.COURSE.pages[ref], 'Unknown slide ' + ref);
+    expect(Array.isArray(lines) && lines.length && lines.every(s => typeof s === 'string' && s.trim()), 'Bad translation ' + ref);
+  }
+  for (const [doc, file] of Object.entries(window.COURSE.docs)) {
+    if (file.kind === 'L') expect(entries.some(([ref]) => ref.startsWith(doc + '.')), 'No translations for ' + doc);
+  }
+
+  query.focus();
+  query.value = '什么是主动配电网';
+  key('Enter');
+  expect(el('.hit.active')?.dataset.ref === 'L1.25', 'Expected the ADN definition as the first result');
+  el('#translate').click();
+  await delay(150);
+  expect(translated.clientHeight > 0 && el('#num').value === '25', 'Compare mode lost the selected page');
+  for (const term of ['被动网络', '发电设备、负荷和储能设备', 'DSO', '并网协议', 'CIGRE']) {
+    expect(translated.textContent.includes(term), 'Incomplete definition: ' + term);
+  }
+  key('PageDown');
+  await delay(150);
+  expect(translated.textContent.includes('ANM') && !translated.textContent.includes('CIGRE'), 'Stale text after PageDown');
+  key('Escape');
+  expect(el('#translation').hidden, 'Escape should close the translation');
+  query.value = '并网协议';
+  key('Enter');
+  expect(!el('#translation').hidden && el('#translatedText mark')?.textContent === '并网协议', 'Translated phrase not highlighted');
+  el('#exact').click();
+  expect(!el('.hit[data-ref="L1.25"]') && !el('#translatedText mark'), 'Original-only search included a translated match');
+  el('#exact').click();
+
   query.focus();
   query.value = '课件7第18页';
   key('Enter');
   await delay(200);
   expect(el('#num').value === '18' && el('#original').hash === '#page=18', 'Split View jumped past page 18');
+  expect(translated.textContent.includes('二阶锥') && el('#translatedPage').textContent.includes('18'), 'Wrong chapter translation');
+  el('#closeTranslation').click();
   await el('#paperStack [data-ref="L7.18"] img').decode();
   key('PageDown');
   await delay(200);
   expect(el('#num').value === '19', 'PageDown skipped a page');
 
+  query.focus();
   query.value = '为什么要进行二阶锥松弛？';
   key('Enter', {metaKey: true});
   while (el('#ask').getAttribute('aria-busy') === 'true') await delay(100);
@@ -28,7 +63,6 @@ async function checkReader() {
   const hits = el('#hits').textContent;
   key('g', {metaKey: true});
   expect(el('#hits').textContent !== hits, 'Command-G did not move to the next match');
-
   // Each document filter keeps its own PDF and page. Switching between
   // assignments and lectures must not send the reader back to page one.
   el('#clear').click();
@@ -56,7 +90,7 @@ async function checkReader() {
   await delay(200);
   expect(el('#filename').textContent.includes('鲁棒优化') && el('#num').value === '18', 'Lecture position was not restored');
 
-  return el('#stat').textContent + ' · 分屏翻页 · 离线搜题 · ⌘ G';
+  return el('#stat').textContent + ' · ' + entries.length + ' 页中英对照 · 译文检索 · 分屏翻页 · 离线搜题 · ⌘ G';
 }
 
 function run() {

@@ -180,6 +180,10 @@ const Finder=(()=>{
     const list=topicId?[{t:byId[topicId],score:110}]:req?req.ts.map(t=>({t,score:110})):exact?[]:rankTopics(q);
     const best=list[0]?.score||0,main=best>=57?list[0].t:null;
     const clean=q.replace(noise,'')||q,gs=grams(clean).slice(0,90);
+    const phrase=raw.trim();
+    const translations=!exact&&!req&&window.SLIDE_ZH;
+    const inTranslation=phrase.length>=2&&/[一-龥]/.test(phrase);
+    const definition=/什么是|是什么|定义|definition of|what (?:is|are)/i.test(phrase);
     const matches=list.filter(({score})=>score>=Math.max(54,best-16)).slice(0,3);
     for(const {t,score} of matches){
       for(const [i,ref] of t.refs.entries()){
@@ -220,6 +224,16 @@ const Finder=(()=>{
             const prefer=ranges.findIndex(([a])=>a>=start.lo);
             if(prefer>0)ranges.push(...ranges.splice(0,prefer));
           }
+        }
+      }
+      const lines=translations?.[ref];
+      // Retain the original English highlights when a question asks for a definition.
+      if(definition&&t&&lines?.[0]===t.title+'的定义')score+=45;
+      if(!score&&inTranslation&&lines){
+        const line=lines.find(line=>line.includes(phrase));
+        if(line){
+          results.push({ref,score:line===lines[0]?96:72,ranges:[],why:'译文',line});
+          continue;
         }
       }
       if(!score&&!exact&&!req&&gs.length>1&&/[一-龥]/.test(clean)&&(!/[a-z]/.test(clean)||p.str.includes(clean.match(/[a-z]+/)[0]))){

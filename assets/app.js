@@ -2,6 +2,8 @@
 const $=id=>document.getElementById(id), all=(q,root=document)=>Array.from(root.querySelectorAll(q));
 const escapeText=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const icons={
+  translate:'<path d="M2 5h12M8 2v3m4 0c-1 5-5 10-10 12m2-9c1 3 3 5 6 7m2 6 5-13 5 13m-8-5h6"/>',
+  copy:'<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v13h1"/>',
   search:'<circle cx="10.5" cy="10.5" r="6.9"/><path d="m16 16 5 5"/>',
   graph:'<circle cx="12" cy="5" r="2.8"/><circle cx="5" cy="18" r="2.8"/><circle cx="19" cy="18" r="2.8"/><path d="M10.6 7.5l-4.2 8m11.2 0-4.2-8M8 18h8"/>',
   book:'<path d="M12 6c-2-2-7-2-10-1v14c3-1 8-1 10 1 2-2 7-2 10-1V5c-3-1-8-1-10 1v14"/>',
@@ -32,7 +34,7 @@ const label={A:'作业',L:'课件',S:'总结'};
 const short=ref=>{const p=pages[ref],d=docs[p.doc];return label[d.kind]+' '+d.num+' · '+p.n+' 页'};
 const titleOf=ref=>escapeText(docs[pages[ref].doc].name+' · 第 '+pages[ref].n+' 页');
 const two=i=>String(i).padStart(2,'0');
-const state={tab:'search',query:'',kind:'*',exact:false,doc:'',page:1,mode:'auto',scale:1,marked:true,topic:null,graph:'soc',study:0};
+const state={tab:'search',query:'',kind:'*',exact:false,doc:'',page:1,mode:'auto',scale:1,marked:true,compare:false,topic:null,graph:'soc',study:0};
 const view=$('scroll'),stack=$('paperStack'),query=$('query');
 let current,results=[],hitsByRef=new Map(),matches=[],cursor=-1,summaryId='',timer,scanFrame=0,focusEpoch=0;
 // Keep one lightweight reading position for each top-level document filter.
@@ -80,6 +82,11 @@ const count=Object.keys(pages).length;
 $('stat').textContent=Object.keys(docs).length+' 份 PDF · '+count+' 页';
 const makeRef=()=>state.doc+'.'+state.page;
 function snippet(hit){
+  if(hit.why==='译文'){
+    const term=state.query,line=hit.line;
+    const start=line.indexOf(term);
+    return '<em>译文</em>'+escapeText(line.slice(Math.max(0,start-14),start))+'<mark>'+escapeText(term)+'</mark>'+escapeText(line.slice(start+term.length,start+term.length+36));
+  }
   const p=pages[hit.ref],r=hit.ranges[0],part=r&&pieces(p,r)[0];
   if(!part){
     const row=p.l.find(x=>/[一-龥]{3}|[A-Za-z]{4}/.test(x[0])&&!/^(课后作业|知识点总结)$/.test(x[0]));
@@ -236,8 +243,9 @@ function activeItem(reveal=false){
 }
 function choose(ref,reveal=true){
   const p=pages[ref];if(!p)return;
-  if(p.doc!==state.doc)loadDoc(p.doc);
   const hit=hitsByRef.get(ref);
+  if(hit?.why==='译文')state.compare=true;
+  if(p.doc!==state.doc)loadDoc(p.doc);
   const idx=matches.findIndex(m=>m.ref===ref);
   if(idx>=0)cursor=idx;else cursor=-1;
   
@@ -399,8 +407,74 @@ function updateMatches(){
   for(const el of all('.glow.current',stack))el.classList.remove('current');
   for(const el of all('.glow[data-hit="'+cursor+'"]',stack))el.classList.add('current');
 }
+// Keep the slide image as the source of truth for formulae and diagrams.
+const translation=$('translation'),translatedText=$('translatedText'),translateButton=$('translate');
+let copyTimer;
+function renderTranslation(){
+  const lecture=docs[state.doc].kind==='L',show=lecture&&state.compare;
+  translateButton.hidden=!lecture;
+  translateButton.setAttribute('aria-pressed',String(show));
+  const wasVisible=!translation.hidden;
+  if(wasVisible!==show){
+    translation.hidden=!show;
+    $('reading').classList.toggle('comparing',show);
+    layout(false);
+  }
+  if(!show)return;
+  const ref=makeRef(),lines=window.SLIDE_ZH?.[ref],hit=hitsByRef.get(ref);
+  let term='';
+  if(hit&&state.marked&&!state.exact){
+    term=lines?.some(line=>line.includes(state.query))?state.query:hit.t?.title||'';
+  }
+  if(translatedText.dataset.ref===ref&&translatedText.dataset.term===term)return;
+  translatedText.dataset.ref=ref;
+  translatedText.dataset.term=term;
+  const label=lines?.length===1?'标题或术语':'中文译文';
+  $('translatedPage').textContent=label+' · 第 '+state.page+' 页';
+  $('copyText').hidden=!lines;
+  clearTimeout(copyTimer);
+  $('copyText').querySelector('span').textContent='复制译文';
+  translatedText.replaceChildren();
+  if(!lines){
+    translatedText.textContent=window.SLIDE_ZH?'本页没有单独的译文，请直接查看原页。':'译文文件未加载，请检查 assets/translations.js。';
+    return;
+  }
+  lines.forEach((line,i)=>{
+    const el=document.createElement(i?'p':'h2');
+    if(term&&line.includes(term)){
+      line.split(term).forEach((part,k)=>{
+        if(k){const mark=document.createElement('mark');mark.textContent=term;el.append(mark)}
+        el.append(part);
+      });
+    }else el.textContent=line;
+    translatedText.append(el);
+  });
+  translatedText.scrollTop=0;
+  if(hit?.why==='译文')translatedText.querySelector('mark')?.scrollIntoView({block:'nearest'});
+}
+translateButton.onclick=()=>{
+  state.compare=!state.compare;
+  go(state.page,cursor);
+};
+$('closeTranslation').onclick=()=>{translateButton.click();translateButton.focus()};
+$('copyText').onclick=async()=>{
+  const ref=makeRef(),text=window.SLIDE_ZH[ref].join('\n\n'),label=$('copyText').querySelector('span');
+  let message='已复制';
+  try{await navigator.clipboard.writeText(text)}
+  catch{
+    if(ref!==makeRef())return;
+    const range=document.createRange(),selection=getSelection();
+    range.selectNodeContents(translatedText);
+    selection.removeAllRanges();selection.addRange(range);
+    if(document.execCommand('copy'))selection.removeAllRanges();
+    else message=mac?'请按 ⌘ C':'请按 Ctrl C';
+  }
+  if(ref!==makeRef())return;
+  label.textContent=message;
+  clearTimeout(copyTimer);copyTimer=setTimeout(()=>label.textContent='复制译文',2000);
+};
 function updatePage(n,reveal=false){
-  state.page=n;
+  state.page=n;renderTranslation();
   if(document.activeElement!==$('num'))$('num').value=n;
   $('prev').disabled=n<=1;$('next').disabled=n>=docs[state.doc].count;
   $('original').href='资料/'+docs[state.doc].path+'#page='+n;
@@ -440,7 +514,7 @@ function nextMark(dir){
   go(pages[matches[cursor].ref].n,cursor,true);
 }
 $('hitPrev').onclick=()=>nextMark(-1);$('hitNext').onclick=()=>nextMark(1);
-$('mark').onclick=()=>{state.marked=!state.marked;stack.classList.toggle('unmarked',!state.marked);$('mark').classList.toggle('off',!state.marked)};
+$('mark').onclick=()=>{state.marked=!state.marked;stack.classList.toggle('unmarked',!state.marked);$('mark').classList.toggle('off',!state.marked);renderTranslation()};
 $('less').onclick=()=>zoom(-1);$('more').onclick=()=>zoom(1);
 $('scale').onclick=()=>{state.mode='auto';state.scale=1;layout();go(state.page,cursor)};
 $('fit').onclick=()=>{state.mode=state.mode==='width'?'page':'width';state.scale=1;layout();go(state.page,cursor)};
@@ -654,7 +728,7 @@ document.addEventListener('keydown',e=>{
     query.focus();query.select();return;
   }
   if(e.key==='Escape'){
-    if(state.tab!=='search')tab('search');else if($('sidebar').hidden)$('hideSide').click();else $('clear').click();
+    if(state.tab!=='search')tab('search');else if(!translation.hidden)translateButton.click();else if($('sidebar').hidden)$('hideSide').click();else $('clear').click();
     return;
   }
   const canFlip=(!input||e.key.startsWith('Page'))&&!e.metaKey&&!e.ctrlKey&&!e.altKey;

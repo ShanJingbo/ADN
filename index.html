@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: blob: 'wasm-unsafe-eval'; worker-src blob:; style-src 'self' file: 'unsafe-inline'; img-src 'self' data: file:; connect-src blob:; base-uri 'none'; form-action 'none'">
 <title>主动配电网 · 开卷速查</title>
 <link rel="icon" href="assets/grid.svg"><link rel="stylesheet" href="assets/style.css">
-<script defer src="assets/corpus.js"></script><script defer src="assets/guide.js"></script><script defer src="assets/semantic.js"></script><script defer src="assets/search.js"></script><script defer src="assets/outline.js"></script><script defer src="assets/model/encoder.js"></script><script defer src="assets/model/question.js"></script><script defer src="assets/app.js"></script>
+<script defer src="assets/corpus.js"></script><script defer src="assets/guide.js"></script><script defer src="assets/semantic.js"></script><script defer src="assets/translations.js"></script><script defer src="assets/search.js"></script><script defer src="assets/outline.js"></script><script defer src="assets/model/encoder.js"></script><script defer src="assets/model/question.js"></script><script defer src="assets/app.js"></script>
 </head>
 <body>
 <header>
@@ -32,10 +32,19 @@
       <span id="filename"></span>
       <div class="tool"><button class="icon" id="prev" title="上一页"><i data-ico="up"></i></button><input id="num" inputmode="numeric" aria-label="页码"><span id="pageTotal"></span><button class="icon" id="next" title="下一页"><i data-ico="down"></i></button></div>
       <div class="tool"><button class="icon" id="less" title="缩小"><i data-ico="minus"></i></button><button id="scale" title="还原缩放"></button><button class="icon" id="more" title="放大"><i data-ico="plus"></i></button><button class="icon" id="fit" title="切换适合宽度或整页"><i data-ico="fit"></i></button></div>
+      <button id="translate" aria-label="中英对照" title="中英对照" aria-controls="translation" aria-pressed="false"><i data-ico="translate"></i><span>中英对照</span></button>
       <a class="icon" id="original" title="在新标签页打开此页原 PDF" target="_blank" rel="noopener"><i data-ico="external"></i></a>
     </div>
-    <div class="viewport">
+    <div class="viewport" id="reading">
       <div id="scroll" class="scroll" tabindex="0" aria-label="连续原页预览"><div id="paperStack"></div></div>
+      <section id="translation" hidden aria-label="本页中文译文">
+        <div class="translationBar">
+          <span id="translatedPage" aria-live="polite"></span>
+          <button id="copyText" title="复制本页中文译文"><i data-ico="copy"></i><span>复制译文</span></button>
+          <button class="icon" id="closeTranslation" title="关闭中英对照" aria-label="关闭中英对照"><i data-ico="x"></i></button>
+        </div>
+        <article class="scroll" id="translatedText" tabindex="0" lang="zh-CN"></article>
+      </section>
     </div>
     <div class="readerFoot">
       <div id="summary"><button id="summaryText"><i data-ico="book"></i><span></span></button>
@@ -71,6 +80,7 @@
   <dl>
     <dt>检索</dt><dd>可输「潮流松弛」「ADMM」「第七次作业第四题」「课件7第18页」。清空可浏览全部文件。选「仅原文」关闭知识点和近似匹配。</dd>
     <dt>搜题</dt><dd>粘贴整道题，点「搜题」或按 <kbd data-key="ask"></kbd>，首次使用时加载本地 BGE 中文小模型。点知识点切换结果，点「查看要点」读摘要。黄底标出关联词或相近段落，请以原页为准。长题超过 512 个词元时保留首尾。点「查词」返回普通搜索。</dd>
+    <dt>中英对照</dt><dd>打开课件后点击工具栏的「中英对照」，中文译文随原页翻动，可直接复制。译文已保存在本机，公式和图表请对照原图。搜索也会匹配译文，选择「仅原文」可排除译文。</dd>
     <dt>阅读</dt><dd>黄底标出原文或关联词，底栏右侧可切换。页码按 PDF 文件顺序计。预览为高清原页，部分图中文字由 OCR 辅助，识别可能有误。放大看细节可点右上角打开原 PDF。</dd>
     <dt>复习</dt><dd>提纲目录可检索正文。点页底数字查看原课件，点阅读区底部的提纲页码返回。作业解答来自原文件。课件 10–12 对应作业 11–13。课件 5、13 单独整理。索引只涵盖打包时的资料。</dd>
   </dl>
