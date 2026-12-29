@@ -28,6 +28,34 @@ async function checkReader() {
   const hits = el('#hits').textContent;
   key('g', {metaKey: true});
   expect(el('#hits').textContent !== hits, 'Command-G did not move to the next match');
+
+  // Each document filter keeps its own PDF and page. Switching between
+  // assignments and lectures must not send the reader back to page one.
+  el('#clear').click();
+  await delay(150);
+  el('.filters [data-kind="A"]').click();
+  await delay(150);
+  el('.groupHead[data-doc="A1"]').click();
+  await delay(100);
+  el('#next').click();
+  await delay(150);
+  expect(el('#filename').textContent.includes('第一次作业') && el('#num').value === '2', 'Assignment position was not set');
+  el('.filters [data-kind="L"]').click();
+  await delay(150);
+  el('.groupHead[data-doc="L7"]').click();
+  await delay(100);
+  const pageNumber = el('#num');
+  pageNumber.value = '18';
+  pageNumber.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}));
+  await delay(150);
+  expect(el('#filename').textContent.includes('鲁棒优化') && el('#num').value === '18', 'Lecture position was not set');
+  el('.filters [data-kind="A"]').click();
+  await delay(200);
+  expect(el('#filename').textContent.includes('第一次作业') && el('#num').value === '2', 'Assignment position was not restored');
+  el('.filters [data-kind="L"]').click();
+  await delay(200);
+  expect(el('#filename').textContent.includes('鲁棒优化') && el('#num').value === '18', 'Lecture position was not restored');
+
   return el('#stat').textContent + ' · 分屏翻页 · 离线搜题 · ⌘ G';
 }
 

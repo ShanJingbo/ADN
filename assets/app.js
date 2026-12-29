@@ -35,6 +35,47 @@ const two=i=>String(i).padStart(2,'0');
 const state={tab:'search',query:'',kind:'*',exact:false,doc:'',page:1,mode:'auto',scale:1,marked:true,topic:null,graph:'soc',study:0};
 const view=$('scroll'),stack=$('paperStack'),query=$('query');
 let current,results=[],hitsByRef=new Map(),matches=[],cursor=-1,summaryId='',timer,scanFrame=0,focusEpoch=0;
+// Keep one lightweight reading position for each top-level document filter.
+// The current search result remains global, while the last PDF and page are
+// restored only when the same query context is revisited.
+const viewMemory=Object.create(null);
+function scrollRatio(){
+  if(!state.doc||!stack.childElementCount)return 0;
+  const sheet=stack.children[state.page-1];
+  if(!sheet)return 0;
+  const range=Math.max(1,sheet.offsetHeight-view.clientHeight);
+  return Math.max(0,Math.min(1,(view.scrollTop-sheet.offsetTop)/range));
+}
+function rememberView(kind=state.kind){
+  if(!state.doc||!docs[state.doc])return;
+  if(kind!=='*'&&docs[state.doc].kind!==kind)return;
+  const saved={
+    doc:state.doc,
+    page:state.page,
+    ratio:scrollRatio(),
+    query:state.query,
+    exact:state.exact,
+    topic:state.topic
+  };
+  viewMemory[kind]=saved;
+  if(kind==='*'&&docs[state.doc].kind!=='*')viewMemory[docs[state.doc].kind]={...saved};
+}
+function rememberedView(kind=state.kind){
+  const saved=viewMemory[kind];
+  if(!saved||!docs[saved.doc])return null;
+  if(kind!=='*'&&docs[saved.doc].kind!==kind)return null;
+  if(saved.query!==state.query||saved.exact!==state.exact||saved.topic!==state.topic)return null;
+  return {...saved,page:Math.max(1,Math.min(docs[saved.doc].count,Number(saved.page)||1))};
+}
+function restoreScroll(saved){
+  if(!saved||!state.doc)return;
+  const sheet=stack.children[state.page-1];
+  if(!sheet)return;
+  const range=Math.max(0,sheet.offsetHeight-view.clientHeight);
+  if(!range)return;
+  const top=sheet.offsetTop+range*Math.max(0,Math.min(1,saved.ratio||0));
+  view.scrollTop=Math.max(0,Math.min(view.scrollHeight-view.clientHeight,top));
+}
 const count=Object.keys(pages).length;
 $('stat').textContent=Object.keys(docs).length+' 份 PDF · '+count+' 页';
 const makeRef=()=>state.doc+'.'+state.page;
@@ -174,10 +215,12 @@ function displayResults(focusRef=null){
   hitsByRef=new Map(results.map(h=>[h.ref,h]));
   renderList();
 
-  let ref=focusRef||results[0]?.ref;
+  const saved=!focusRef?rememberedView(state.kind):null;
+  let ref=focusRef||(saved?saved.doc+'.'+saved.page:null)||results[0]?.ref;
   if(!ref)ref=!state.doc||!norm(state.query)&&state.kind!=='*'&&!state.doc.startsWith(state.kind)?(current.groups[0]?.doc||'L1')+'.1':makeRef();
   if(state.doc)resetPaper();
   choose(ref,false);
+  if(saved&&ref===saved.doc+'.'+saved.page)restoreScroll(saved);
 }
 function activeItem(reveal=false){
   const ref=makeRef();
@@ -202,6 +245,7 @@ function choose(ref,reveal=true){
   go(p.n,idx,reveal);
 }
 function changeFilter(kind=state.kind,exact=state.exact){
+  if(kind!==state.kind||exact!==state.exact)rememberView(state.kind);
   state.kind=kind;state.exact=exact;
   all('[data-kind].on').forEach(e=>e.classList.remove('on'));
   document.querySelector('.filters [data-kind="'+kind+'"]').classList.add('on');
@@ -571,6 +615,7 @@ bookView.addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();re
 function tab(name,id){
   clearTimeout(timer);
   if(loadingQuestion)search();
+  if(state.tab==='search'&&name!=='search')rememberView();
   state.tab=name;
   for(const [key,a,b] of [['search','sidebar','viewer'],['graph','mapMenu','map'],['study','studyMenu','study']]){
     $(a).hidden=$(b).hidden=name!==key;
