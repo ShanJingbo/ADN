@@ -19,7 +19,7 @@
   <aside id="sidebar">
     <div class="seek">
       <div class="field"><i data-ico="search"></i><input id="query" type="text" spellcheck="false" autocomplete="off" placeholder="搜索关键词或粘贴题目" aria-label="搜索全部资料"><button id="clear" class="icon" title="清空搜索" aria-label="清空搜索"><i data-ico="x"></i></button><kbd data-key="search"></kbd><button id="ask" aria-controls="suggestions results">搜题</button></div>
-      <div class="filters"><button class="on" data-kind="*">全部</button><button data-kind="A">作业</button><button data-kind="L">课件</button><button data-kind="S">总结</button><button id="exact" title="仅按原文检索，不扩展关联词" aria-pressed="false"><i data-ico="check"></i>仅原文</button></div>
+      <div class="filters"><button class="on" data-kind="*">全部</button><button data-kind="A">作业</button><button data-kind="L">课件</button><button data-kind="S">总结</button><button data-kind="R">参考答案</button><button id="exact" title="仅按原文检索，不扩展关联词" aria-pressed="false"><i data-ico="check"></i>仅原文</button></div>
       <div id="suggestions" aria-live="polite" hidden></div>
     </div>
     <div class="counts"><span id="count" aria-live="polite"></span><button id="fold"></button></div>
@@ -82,7 +82,7 @@
     <dt>搜题</dt><dd>粘贴整道题，点「搜题」或按 <kbd data-key="ask"></kbd>，首次使用时加载本地 BGE 中文小模型。点知识点切换结果，点「查看要点」读摘要。黄底标出关联词或相近段落，请以原页为准。长题超过 512 个词元时保留首尾。点「查词」返回普通搜索。</dd>
     <dt>中英对照</dt><dd>打开课件后点击工具栏的「中英对照」，中文译文随原页翻动，可直接复制。译文已保存在本机，公式和图表请对照原图。搜索也会匹配译文，选择「仅原文」可排除译文。</dd>
     <dt>阅读</dt><dd>黄底标出原文或关联词，底栏右侧可切换。页码按 PDF 文件顺序计。预览为高清原页，部分图中文字由 OCR 辅助，识别可能有误。放大看细节可点右上角打开原 PDF。</dd>
-    <dt>复习</dt><dd>提纲目录可检索正文。点页底数字查看原课件，点阅读区底部的提纲页码返回。作业解答来自原文件。课件 10–12 对应作业 11–13。课件 5、13 单独整理。索引只涵盖打包时的资料。</dd>
+    <dt>复习</dt><dd>提纲目录可检索正文。点页底数字查看原课件，点阅读区底部的提纲页码返回。作业解答来自原文件，参考答案单独归类。课件 10–12 对应作业 11–13。课件 5、13 单独整理。索引只涵盖打包时的资料。</dd>
   </dl>
   <div class="shortcuts"><kbd data-key="search"></kbd> 或 <kbd>/</kbd> 搜索 <kbd data-key="enter"></kbd> 下一结果 <kbd data-key="back"></kbd> 上一结果 <kbd data-key="prev"></kbd> <kbd data-key="next"></kbd> 翻页 <kbd data-key="hit"></kbd> 下一处 <kbd data-key="lastHit"></kbd> 上一处 <kbd>Esc</kbd> 清空</div>
 </dialog>

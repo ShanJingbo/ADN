@@ -30,7 +30,7 @@ const toolKeys={prev:'prev',bookPrev:'prev',next:'next',bookNext:'next',hitNext:
 for(const [id,key] of Object.entries(toolKeys))$(id).title+='  '+keys[key];
 const {docs,pages}=COURSE,{topics,chapters,hw,boxes,cross}=GUIDE;
 const {byId,linkMap,pieces,pin,norm}=Finder;
-const label={A:'作业',L:'课件',S:'总结'};
+const label={A:'作业',L:'课件',S:'总结',R:'参考答案'};
 const short=ref=>{const p=pages[ref],d=docs[p.doc];return label[d.kind]+' '+d.num+' · '+p.n+' 页'};
 const titleOf=ref=>escapeText(docs[pages[ref].doc].name+' · 第 '+pages[ref].n+' 页');
 const two=i=>String(i).padStart(2,'0');
